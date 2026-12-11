@@ -31,7 +31,10 @@ function readOwnerKey(token) {
   }
 }
 
-async function requestChat(token, { method = "GET", input, signal, ownerKey } = {}) {
+async function requestChat(
+  token,
+  { method = "GET", input, signal, ownerKey } = {},
+) {
   const result = await fetch("/api/chat", {
     method,
     headers: {
@@ -329,7 +332,11 @@ function Room({ token, roomOwners }) {
   }, [lastMessage]);
 
   async function saveMessage(input) {
-    const saved = await requestChat(token, { method: "POST", input, ownerKey: revealOwnerKey });
+    const saved = await requestChat(token, {
+      method: "POST",
+      input,
+      ownerKey: revealOwnerKey,
+    });
     stickyScroll.current = true;
     writeVersion.current += 1;
     setMessages((current) => {
@@ -347,7 +354,9 @@ function Room({ token, roomOwners }) {
     setVisibilityError("");
     try {
       const updated = await requestChat(token, {
-        method: "PATCH", ownerKey, input: { guestLabelsPublic: !guestLabelsPublic },
+        method: "PATCH",
+        ownerKey,
+        input: { guestLabelsPublic: !guestLabelsPublic },
       });
       writeVersion.current += 1;
       setGuestLabelsPublic(updated.guestLabelsPublic);
@@ -362,17 +371,38 @@ function Room({ token, roomOwners }) {
     <section className="chat-panel" aria-labelledby="room-title">
       <header className="room-header">
         <h1 id="room-title">{title || "채팅방"}</h1>
-        <span className="status" role="status">{connection}</span>
+        <span className="status" role="status">
+          {connection}
+        </span>
       </header>
       {ownerKey && (
-        <div className="guest-controls" role="group" aria-label="보낸 사람 구분">
-          <button type="button" className="guest-toggle" aria-pressed={showGuests}
-            onClick={() => setShowGuests(!showGuests)}>나만 보기</button>
-          <button type="button" className="guest-toggle" aria-pressed={guestLabelsPublic}
-            disabled={changingVisibility || connection !== "공유 중"} onClick={togglePublicGuests}>
+        <div
+          className="guest-controls"
+          role="group"
+          aria-label="보낸 사람 구분"
+        >
+          <button
+            type="button"
+            className="guest-toggle"
+            aria-pressed={showGuests}
+            onClick={() => setShowGuests(!showGuests)}
+          >
+            나만 보기
+          </button>
+          <button
+            type="button"
+            className="guest-toggle"
+            aria-pressed={guestLabelsPublic}
+            disabled={changingVisibility || connection !== "공유 중"}
+            onClick={togglePublicGuests}
+          >
             모두에게 표시
           </button>
-          {visibilityError && <p className="form-error" role="alert">{visibilityError}</p>}
+          {visibilityError && (
+            <p className="form-error" role="alert">
+              {visibilityError}
+            </p>
+          )}
         </div>
       )}
       <div
@@ -417,9 +447,12 @@ function Room({ token, roomOwners }) {
                 <div className="message-content">
                   <div className="message-name">
                     {sender.name}
-                    {(showGuests || guestLabelsPublic) && guestLabel !== undefined && (
-                      <span className="guest-label">{guestLabel ?? "기록 없음"}</span>
-                    )}
+                    {(showGuests || guestLabelsPublic) &&
+                      guestLabel !== undefined && (
+                        <span className="guest-label">
+                          {guestLabel ?? "기록 없음"}
+                        </span>
+                      )}
                   </div>
                   <div className="bubble-row">
                     <p className="bubble">{body}</p>

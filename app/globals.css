@@ -1,3 +1,11 @@
+@font-face {
+  font-family: "Noonnu Basic Gothic";
+  src: url("./font/NoonnuBasicGothicRegular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   color-scheme: light;
   --white: #fff;
@@ -5,8 +13,10 @@
   --muted: #59616b;
   --line: #dce1e5;
   --chat-background: #e7edf3;
-  --orange: #ffd1a7;
-  --orange-hover: #ffc18b;
+  --button-blue-light: #e7eef9;
+  --button-blue-light-hover: #d8e5f5;
+  --button-blue-border: #a4b9d8;
+  --button-blue-text: #2e4d70;
   --control-height: 40px;
 }
 
@@ -16,7 +26,7 @@ body {
   margin: 0;
   background: #f3f4f5;
   color: var(--ink);
-  font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Segoe UI", sans-serif;
+  font-family: "Noonnu Basic Gothic", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Segoe UI", sans-serif;
 }
 
 h1, h2, p, ul { margin: 0; }
@@ -54,7 +64,7 @@ svg { flex: none; }
 }
 
 .brand {
-  font-size: 19px;
+  font-size: 21px;
   font-weight: 700;
   letter-spacing: -0.04em;
 }
@@ -66,19 +76,19 @@ svg { flex: none; }
   gap: 6px;
   border-radius: 5px;
   padding: 7px 9px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   white-space: nowrap;
 }
 
 .back-link {
-  border: 1px solid #a4b9d8;
-  background: #e7eef9;
-  color: #2e4d70;
+  border: 1px solid var(--button-blue-border);
+  background: var(--button-blue-light);
+  color: var(--button-blue-text);
   text-decoration: none;
 }
 
-.back-link:hover { background: #d9e5f7; }
+.back-link:hover { background: var(--button-blue-light-hover); }
 
 .workspace {
   display: grid;
@@ -103,21 +113,31 @@ svg { flex: none; }
 .lobby-error {
   padding: 12px 16px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 14px;
 }
 
-.add-button, .send-button {
-  border: 1px solid transparent;
-  background: var(--orange);
-  color: #402713;
+.add-button {
+  border: 1px solid #3f6389;
+  background: #4a7098;
+  color: var(--white);
+  font-weight: 400;
 }
 
-.add-button:hover:not(:disabled), .send-button:hover:not(:disabled) { background: var(--orange-hover); }
+.send-button {
+  border: 1px solid #31577f;
+  background: #365d86;
+  color: var(--white);
+}
+
+.add-button:hover:not(:disabled) { background: #3d6087; }
+.send-button:hover:not(:disabled) { background: #2d5076; }
 
 .add-button:disabled, .send-button:disabled {
   background: #f1f2f3;
   color: #626971;
 }
+
+.add-button:disabled, .send-button:disabled { border-color: var(--line); }
 
 .room-list {
   list-style: none;
@@ -142,7 +162,7 @@ svg { flex: none; }
   min-height: 56px;
   padding: 8px 16px;
   color: var(--ink);
-  font-size: 14px;
+  font-size: 15px;
   text-decoration: none;
 }
 
@@ -161,16 +181,18 @@ svg { flex: none; }
   border: 0;
   border-radius: 5px;
   background: transparent;
-  color: var(--muted);
+  color: var(--button-blue-text);
 }
 
-.room-delete-button:hover { background: #fff0ed; color: #a52a22; }
+.room-delete-button:hover { background: var(--button-blue-light-hover); }
 
 .room-link-title, .picker-trigger span:not(.avatar), .picker-menu button span:not(.avatar) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.room-link-title { font-weight: 700; }
 
 .chat-panel {
   display: flex;
@@ -197,12 +219,12 @@ svg { flex: none; }
 
 .room-header h1 {
   overflow-wrap: anywhere;
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 700;
   color: #253e58;
 }
 
-.status { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.status { color: var(--muted); font-size: 13px; white-space: nowrap; }
 
 .guest-controls {
   display: flex;
@@ -217,15 +239,16 @@ svg { flex: none; }
 
 .guest-toggle {
   padding: 5px 7px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--button-blue-border);
   border-radius: 4px;
-  background: var(--white);
-  color: var(--ink);
-  font-size: 12px;
+  background: var(--button-blue-light);
+  color: var(--button-blue-text);
+  font-size: 13px;
   white-space: nowrap;
 }
 
-.guest-toggle:hover:not(:disabled), .guest-toggle[aria-pressed="true"] { background: #e9eef3; }
+.guest-toggle:hover:not(:disabled) { background: var(--button-blue-light-hover); }
+.guest-toggle[aria-pressed="true"] { background: #bfd4ec; color: #273f5e; }
 .guest-toggle:disabled { opacity: 0.65; }
 
 .messages {
@@ -241,7 +264,7 @@ svg { flex: none; }
   margin: 4px 0 18px;
   color: var(--muted);
   text-align: center;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .message {
@@ -271,8 +294,8 @@ svg { flex: none; }
 .color-5 { background: #eae2cb; color: #604d28; }
 
 .message-content { min-width: 0; }
-.message-name { margin: 0 0 4px 1px; font-size: 12px; }
-.guest-label { margin-inline-start: 6px; color: var(--muted); font-size: 11px; }
+.message-name { margin: 0 0 4px 1px; font-size: 13px; font-weight: 700; }
+.guest-label { margin-inline-start: 6px; color: var(--muted); font-size: 12px; font-weight: 400; }
 
 .guest-identity {
   display: flex;
@@ -283,7 +306,7 @@ svg { flex: none; }
   border-top: 1px solid #cddae8;
   background: #edf4fa;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .guest-identity strong { color: #253e58; font-weight: 600; }
@@ -298,13 +321,13 @@ svg { flex: none; }
   padding: 7px 10px;
   border-radius: 2px 7px 7px 7px;
   background: var(--white);
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-.bubble-row time { padding-bottom: 1px; color: var(--muted); font-size: 11px; white-space: nowrap; }
+.bubble-row time { padding-bottom: 1px; color: var(--muted); font-size: 12px; white-space: nowrap; }
 
 .empty-state {
   display: flex;
@@ -315,11 +338,11 @@ svg { flex: none; }
   gap: 6px;
   color: var(--muted);
   text-align: center;
-  font-size: 14px;
+  font-size: 15px;
 }
 
 .empty-state strong { color: var(--ink); font-weight: 600; }
-.empty-state p { font-size: 13px; line-height: 1.5; }
+.empty-state p { font-size: 14px; line-height: 1.5; }
 
 .composer {
   padding: 10px 12px;
@@ -335,7 +358,7 @@ svg { flex: none; }
   gap: 6px;
   background: var(--white);
   color: var(--ink);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .picker-trigger {
@@ -343,9 +366,13 @@ svg { flex: none; }
   max-width: 150px;
   height: var(--control-height);
   padding: 0 7px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--button-blue-border);
   border-radius: 5px;
+  background: var(--button-blue-light);
+  color: var(--button-blue-text);
 }
+
+.picker-trigger:hover:not(:disabled), .picker-trigger[aria-expanded="true"] { background: var(--button-blue-light-hover); }
 
 .picker-trigger svg, .picker-menu button svg { margin-left: auto; }
 
@@ -364,7 +391,7 @@ svg { flex: none; }
   box-shadow: 0 2px 6px #202c3b17;
 }
 
-.picker-menu p { padding: 5px 7px; color: var(--muted); font-size: 12px; }
+.picker-menu p { padding: 5px 7px; color: var(--muted); font-size: 13px; }
 
 .picker-menu button {
   width: 100%;
@@ -374,7 +401,7 @@ svg { flex: none; }
   text-align: left;
 }
 
-.picker-menu button:hover, .picker-menu button[aria-pressed="true"] { background: #e9eef3; }
+.picker-menu button:hover, .picker-menu button[aria-pressed="true"] { background: var(--button-blue-light-hover); }
 
 .composer textarea, .dialog-content input {
   min-width: 0;
@@ -391,7 +418,7 @@ svg { flex: none; }
   padding: 9px 10px;
   field-sizing: content;
   resize: none;
-  font-size: 14px;
+  font-size: 15px;
   line-height: 20px;
 }
 
@@ -402,11 +429,11 @@ svg { flex: none; }
   min-width: 52px;
   height: var(--control-height);
   border-radius: 5px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
 }
 
-.form-error { margin: 0 0 8px; color: #a52a22; font-size: 13px; }
+.form-error { margin: 0 0 8px; color: #a52a22; font-size: 14px; }
 
 dialog {
   width: min(360px, calc(100% - 28px));
@@ -419,9 +446,8 @@ dialog {
 dialog::backdrop { background: #17212b55; }
 .dialog-content { display: grid; gap: 12px; padding: 16px; }
 .dialog-heading { display: flex; align-items: center; justify-content: space-between; }
-.dialog-heading h2 { font-size: 17px; }
-.dialog-content > h2 { font-size: 17px; }
-.dialog-content > p { overflow-wrap: anywhere; font-size: 14px; }
+.dialog-heading h2, .dialog-content > h2 { font-size: 18px; font-weight: 700; }
+.dialog-content > p { overflow-wrap: anywhere; font-size: 15px; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 7px; }
 
 .dialog-actions button {
@@ -429,12 +455,13 @@ dialog::backdrop { background: #17212b55; }
   padding: 0 12px;
   border: 1px solid var(--line);
   border-radius: 5px;
-  font-size: 13px;
+  font-size: 14px;
 }
 
-.cancel-button { background: var(--white); color: var(--ink); }
-.delete-button { background: #a52a22; color: var(--white); }
-.delete-button:hover:not(:disabled) { background: #89231c; }
+.cancel-button { background: var(--button-blue-light); color: var(--button-blue-text); }
+.cancel-button:hover:not(:disabled) { background: var(--button-blue-light-hover); }
+.delete-button { background: #344d70; color: var(--white); }
+.delete-button:hover:not(:disabled) { background: #293e5c; }
 .dialog-actions button:disabled { opacity: 0.65; }
 
 .close-button {
@@ -444,13 +471,13 @@ dialog::backdrop { background: #17212b55; }
   height: 30px;
   border: 0;
   border-radius: 4px;
-  background: var(--white);
-  color: var(--muted);
+  background: var(--button-blue-light);
+  color: var(--button-blue-text);
 }
 
-.close-button:hover { background: #f3f5f7; }
-.dialog-content label { color: var(--muted); font-size: 13px; }
-.dialog-content input { width: 100%; padding: 9px; font-size: 16px; }
+.close-button:hover:not(:disabled) { background: var(--button-blue-light-hover); }
+.dialog-content label { color: var(--muted); font-size: 14px; }
+.dialog-content input { width: 100%; padding: 9px; font-size: 17px; }
 .dialog-content .add-button { min-height: 36px; }
 .dialog-content .form-error { margin: 0; }
 
@@ -465,13 +492,13 @@ dialog::backdrop { background: #17212b55; }
   }
 
   .site-header { padding: 0 12px; border-radius: 0; }
-  .brand { font-size: 17px; }
+  .brand { font-size: 18px; }
 
   .room-link { min-height: 48px; padding-inline: 12px; }
   .room-header { min-height: 44px; padding: 8px 12px; }
   .messages { padding-inline: 10px; }
   .composer { padding: 8px 7px max(8px, env(safe-area-inset-bottom)); }
   .picker-trigger { min-width: 80px; max-width: 110px; gap: 4px; padding-inline: 5px; }
-  .composer textarea { padding-inline: 7px; font-size: 16px; }
+  .composer textarea { padding-inline: 7px; font-size: 17px; }
   .send-button { min-width: 44px; }
 }
