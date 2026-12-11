@@ -2,8 +2,9 @@ import { createHash, randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { maxRoomTitleLength, roomTokenPattern } from '../../chat-settings';
 import { people } from '../../people';
+import { guestNickname } from './guest-nickname';
 
-const messageFields = 'id,body,created_at,sender_name,sender_color,chat_people(name,color)';
+const messageFields = 'id,body,created_at,sender_name,sender_color,guest_key,guest_nickname,chat_people(name,color)';
 const guestCookie = 'urikkiri_guest';
 const reply = (data, status = 200) => NextResponse.json(data, {
   status,
@@ -51,9 +52,9 @@ async function database(table, params, { method = 'GET', body } = {}) {
       apikey: SUPABASE_SECRET_KEY,
       ...(body && {
         'Content-Type': 'application/json',
-        Prefer: 'resolution=ignore-duplicates,return=representation',
       }),
-      ...(method === 'DELETE' && { Prefer: 'return=representation' }),
+      ...(method === 'POST' && { Prefer: 'resolution=ignore-duplicates,return=representation' }),
+      ...((method === 'PATCH' || method === 'DELETE') && { Prefer: 'return=representation' }),
     },
     body: body ? JSON.stringify(body) : undefined,
     cache: 'no-store',
@@ -69,18 +70,23 @@ async function database(table, params, { method = 'GET', body } = {}) {
   return response.json();
 }
 
-function formatMessage({ id, body, created_at, sender_name, sender_color, chat_people, guest_key }, revealGuest) {
+function formatMessage({ id, body, created_at, sender_name, sender_color, chat_people, guest_key, guest_nickname }, revealGuest) {
   const sender = sender_name ? { name: sender_name, color: sender_color } : chat_people;
   return {
     id, body, created_at, sender,
-    ...(revealGuest && { guestLabel: guest_key ? `게스트 ${guest_key.slice(0, 8).toUpperCase()}` : null }),
+    ...(revealGuest && { guestLabel: guest_nickname ?? (guest_key ? `게스트 ${guest_key.slice(0, 8).toUpperCase()}` : null) }),
   };
 }
 
 function findRoom(room, ownerHash) {
   return database('chat_rooms', {
-    room: `eq.${room}`, select: 'title,owner_key_hash', ...(ownerHash && { owner_key_hash: `eq.${ownerHash}` }),
+    room: `eq.${room}`, select: 'title,owner_key_hash,guest_labels_public',
+    ...(ownerHash && { owner_key_hash: `eq.${ownerHash}` }),
   });
+}
+
+function canRevealGuest(room, ownerHash) {
+  return room.guest_labels_public || Boolean(ownerHash && ownerHash === room.owner_key_hash);
 }
 
 const missingRoom = () => reply({ error: '채팅방을 찾을 수 없어요.' }, 404);
@@ -92,11 +98,12 @@ export async function GET(request) {
   }
 
   try {
+    const guest = browserGuest(request);
     if (token === null) {
       const rooms = await database('chat_rooms', {
         public_id: 'not.is.null', select: 'token:public_id,title', order: 'created_at.desc,public_id.desc',
       });
-      return reply({ rooms });
+      return withGuest(reply({ rooms, guestNickname: guestNickname(guest) }), request, guest);
     }
 
     const room = hashToken(token);
@@ -104,16 +111,18 @@ export async function GET(request) {
     const [[savedRoom], messages] = await Promise.all([
       findRoom(room),
       database('chat_messages', {
-        room: `eq.${room}`, select: ownerHash ? `${messageFields},guest_key` : messageFields,
+        room: `eq.${room}`, select: messageFields,
         order: 'created_at.desc,id.desc', limit: '300',
       }),
     ]);
     if (!savedRoom) return missingRoom();
-    const revealGuest = Boolean(ownerHash && ownerHash === savedRoom.owner_key_hash);
+    const revealGuest = canRevealGuest(savedRoom, ownerHash);
     return withGuest(reply({
       title: savedRoom.title,
+      guestNickname: guestNickname(guest),
+      guestLabelsPublic: savedRoom.guest_labels_public,
       messages: messages.reverse().map((message) => formatMessage(message, revealGuest)),
-    }), request, browserGuest(request));
+    }), request, guest);
   } catch (error) {
     return reply({ error: error.name === 'Error' ? error.message : '채팅방에 연결할 수 없어요.' }, 503);
   }
@@ -154,23 +163,48 @@ export async function POST(request) {
     const [savedRoom] = await findRoom(room);
     if (!savedRoom) return missingRoom();
     const guest = browserGuest(request);
-    const ownerHash = guestOwnerHash(request);
-    const revealGuest = Boolean(ownerHash && ownerHash === savedRoom.owner_key_hash);
-    const select = revealGuest ? `${messageFields},guest_key` : messageFields;
+    const revealGuest = canRevealGuest(savedRoom, guestOwnerHash(request));
     const id = input.id.toLowerCase();
-    const [created] = await database('chat_messages', { on_conflict: 'room,id', select }, {
+    const [created] = await database('chat_messages', { on_conflict: 'room,id', select: messageFields }, {
       method: 'POST', body: {
         room, id, body, sender_name: sender.name, sender_color: sender.color,
         guest_key: hashToken(`${room}:${guest}`),
+        guest_nickname: guestNickname(guest),
       },
     });
     if (created) return withGuest(reply(formatMessage(created, revealGuest), 201), request, guest);
 
-    const [saved] = await database('chat_messages', { room: `eq.${room}`, id: `eq.${id}`, select });
+    const [saved] = await database('chat_messages', { room: `eq.${room}`, id: `eq.${id}`, select: messageFields });
     if (!saved) return reply({ error: '메시지를 저장하지 못했어요.' }, 503);
     return withGuest(reply(formatMessage(saved, revealGuest)), request, guest);
   } catch (error) {
     return reply({ error: error.name === 'Error' ? error.message : '저장하지 못했어요. 잠시 후 다시 시도해 주세요.' }, 503);
+  }
+}
+
+export async function PATCH(request) {
+  const token = request.headers.get('x-chat-room');
+  if (!token || !roomTokenPattern.test(token)) return reply({ error: '채팅방 주소를 확인해 주세요.' }, 400);
+
+  const ownerHash = guestOwnerHash(request);
+  const forbidden = () => reply({ error: '방장만 공개 설정을 바꿀 수 있어요.' }, 403);
+  if (!ownerHash) return forbidden();
+
+  const input = await request.json().catch(() => null);
+  if (typeof input?.guestLabelsPublic !== 'boolean') {
+    return reply({ error: '공개 설정 값을 확인해 주세요.' }, 400);
+  }
+
+  try {
+    const [updated] = await database('chat_rooms', {
+      room: `eq.${hashToken(token)}`, owner_key_hash: `eq.${ownerHash}`, select: 'guest_labels_public',
+    }, {
+      method: 'PATCH', body: { guest_labels_public: input.guestLabelsPublic },
+    });
+    if (!updated) return forbidden();
+    return reply({ guestLabelsPublic: updated.guest_labels_public });
+  } catch (error) {
+    return reply({ error: error.name === 'Error' ? error.message : '공개 설정을 바꾸지 못했어요.' }, 503);
   }
 }
 

@@ -38,6 +38,7 @@ create table if not exists public.chat_rooms (
 alter table public.chat_rooms
   add column if not exists public_id uuid,
   add column if not exists owner_key_hash text,
+  add column if not exists guest_labels_public boolean not null default false,
   add column if not exists created_at timestamptz not null default now();
 
 create unique index if not exists chat_rooms_public_id
@@ -46,6 +47,7 @@ create unique index if not exists chat_rooms_public_id
 alter table public.chat_rooms enable row level security;
 revoke all on public.chat_rooms from anon, authenticated;
 grant select, insert, delete on public.chat_rooms to service_role;
+grant update (guest_labels_public) on public.chat_rooms to service_role;
 
 -- Backfill legacy rooms once and delete their messages with the room.
 do $$
@@ -73,4 +75,5 @@ alter table public.chat_messages
   add column if not exists sender_name text check (char_length(btrim(sender_name)) between 1 and 24),
   add column if not exists sender_color smallint check (sender_color between 0 and 5),
   add column if not exists guest_key text,
+  add column if not exists guest_nickname text,
   alter column person_id drop not null;

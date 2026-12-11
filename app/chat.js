@@ -72,8 +72,18 @@ function EmptyState({ title, detail }) {
   );
 }
 
+function GuestIdentity({ nickname }) {
+  if (!nickname) return null;
+  return (
+    <p className="guest-identity">
+      <span>내 닉네임</span> <strong>{nickname}</strong>
+    </p>
+  );
+}
+
 function RoomList({ online, onAdd, roomOwners }) {
   const [rooms, setRooms] = useState(null);
+  const [nickname, setNickname] = useState("");
   const [listError, setListError] = useState("");
   const [target, setTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
@@ -91,6 +101,7 @@ function RoomList({ online, onAdd, roomOwners }) {
       try {
         const snapshot = await requestChat(null, { signal: controller.signal });
         if (controller.signal.aborted) return;
+        setNickname(snapshot.guestNickname);
         if (version === listVersion.current) {
           setRooms(
             snapshot.rooms.map((room) => ({
@@ -209,6 +220,7 @@ function RoomList({ online, onAdd, roomOwners }) {
           </>
         )}
       </div>
+      <GuestIdentity nickname={nickname} />
       <dialog
         ref={deleteDialog}
         aria-labelledby="delete-room-heading"
@@ -252,11 +264,15 @@ function RoomList({ online, onAdd, roomOwners }) {
 
 function Room({ token, roomOwners }) {
   const [title, setTitle] = useState("");
+  const [nickname, setNickname] = useState("");
   const [messages, setMessages] = useState([]);
   const [connection, setConnection] = useState("연결 중");
   const [connectionError, setConnectionError] = useState("");
   const [ownerKey, setOwnerKey] = useState(null);
   const [showGuests, setShowGuests] = useState(false);
+  const [guestLabelsPublic, setGuestLabelsPublic] = useState(false);
+  const [changingVisibility, setChangingVisibility] = useState(false);
+  const [visibilityError, setVisibilityError] = useState("");
   const messageList = useRef(null);
   const stickyScroll = useRef(true);
   const writeVersion = useRef(0);
@@ -280,7 +296,11 @@ function Room({ token, roomOwners }) {
           ownerKey: revealOwnerKey,
         });
         if (controller.signal.aborted) return;
-        if (version === writeVersion.current) setMessages(snapshot.messages);
+        setNickname(snapshot.guestNickname);
+        if (version === writeVersion.current) {
+          setMessages(snapshot.messages);
+          setGuestLabelsPublic(snapshot.guestLabelsPublic);
+        }
         setTitle(snapshot.title);
         setConnection("공유 중");
         setConnectionError("");
@@ -321,18 +341,40 @@ function Room({ token, roomOwners }) {
     });
   }
 
+  async function togglePublicGuests() {
+    if (!ownerKey || changingVisibility) return;
+    setChangingVisibility(true);
+    setVisibilityError("");
+    try {
+      const updated = await requestChat(token, {
+        method: "PATCH", ownerKey, input: { guestLabelsPublic: !guestLabelsPublic },
+      });
+      writeVersion.current += 1;
+      setGuestLabelsPublic(updated.guestLabelsPublic);
+    } catch (error) {
+      setVisibilityError(error.message || "공개 설정을 바꾸지 못했어요.");
+    } finally {
+      setChangingVisibility(false);
+    }
+  }
+
   return (
     <section className="chat-panel" aria-labelledby="room-title">
       <header className="room-header">
         <h1 id="room-title">{title || "채팅방"}</h1>
-        <div className="room-header-actions">
-          {ownerKey && (
-            <button type="button" className="guest-toggle" aria-pressed={showGuests}
-              onClick={() => setShowGuests(!showGuests)}>보낸 사람 구분</button>
-          )}
-          <span className="status" role="status">{connection}</span>
-        </div>
+        <span className="status" role="status">{connection}</span>
       </header>
+      {ownerKey && (
+        <div className="guest-controls" role="group" aria-label="보낸 사람 구분">
+          <button type="button" className="guest-toggle" aria-pressed={showGuests}
+            onClick={() => setShowGuests(!showGuests)}>나만 보기</button>
+          <button type="button" className="guest-toggle" aria-pressed={guestLabelsPublic}
+            disabled={changingVisibility || connection !== "공유 중"} onClick={togglePublicGuests}>
+            모두에게 표시
+          </button>
+          {visibilityError && <p className="form-error" role="alert">{visibilityError}</p>}
+        </div>
+      )}
       <div
         className="messages"
         ref={messageList}
@@ -375,7 +417,7 @@ function Room({ token, roomOwners }) {
                 <div className="message-content">
                   <div className="message-name">
                     {sender.name}
-                    {showGuests && guestLabel !== undefined && (
+                    {(showGuests || guestLabelsPublic) && guestLabel !== undefined && (
                       <span className="guest-label">{guestLabel ?? "기록 없음"}</span>
                     )}
                   </div>
@@ -391,6 +433,7 @@ function Room({ token, roomOwners }) {
           );
         })}
       </div>
+      <GuestIdentity nickname={nickname} />
       <Composer connected={connection === "공유 중"} onSend={saveMessage} />
     </section>
   );
@@ -527,7 +570,7 @@ function Composer({ connected, onSend }) {
 }
 
 export default function Chat({ online }) {
-  const [token, setToken] = useState("");
+  const [token, setToken] = useState(null);
   const [title, setTitle] = useState("");
   const [addError, setAddError] = useState("");
   const [adding, setAdding] = useState(false);
@@ -594,7 +637,7 @@ export default function Chat({ online }) {
       </header>
 
       <main className="workspace">
-        {online && token ? (
+        {token === null ? null : online && token ? (
           <Room key={token} token={token} roomOwners={roomOwners} />
         ) : (
           <RoomList
