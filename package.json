@@ -1,0 +1,28 @@
+{
+  "name": "fake-chat-with-friends",
+  "version": "1.0.0",
+  "description": "친구들이랑 놀 것(바이브코딩)",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/opeach2v/Fake-chat-with-Friends.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/opeach2v/Fake-chat-with-Friends/issues"
+  },
+  "homepage": "https://github.com/opeach2v/Fake-chat-with-Friends#readme",
+  "dependencies": {
+    "lucide-react": "^1.90.0",
+    "next": "^16.5.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  }
+}
