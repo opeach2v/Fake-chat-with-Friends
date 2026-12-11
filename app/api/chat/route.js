@@ -1,15 +1,40 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import { NextResponse } from 'next/server';
 import { maxRoomTitleLength, roomTokenPattern } from '../../chat-settings';
 import { people } from '../../people';
 
 const messageFields = 'id,body,created_at,sender_name,sender_color,chat_people(name,color)';
-const reply = (data, status = 200) => Response.json(data, {
+const guestCookie = 'urikkiri_guest';
+const reply = (data, status = 200) => NextResponse.json(data, {
   status,
   headers: { 'Cache-Control': 'no-store' },
 });
 
 function hashToken(token) {
   return createHash('sha256').update(token.toLowerCase()).digest('hex');
+}
+
+function browserGuest(request) {
+  const cookie = request.cookies.get(guestCookie)?.value;
+  return cookie && roomTokenPattern.test(cookie) ? cookie.toLowerCase() : randomUUID();
+}
+
+function withGuest(response, request, guest) {
+  if (request.cookies.get(guestCookie)?.value !== guest) {
+    response.cookies.set(guestCookie, guest, {
+      httpOnly: true,
+      secure: request.nextUrl.protocol === 'https:',
+      sameSite: 'lax',
+      path: '/api/chat',
+      maxAge: 60 * 60 * 24 * 365,
+    });
+  }
+  return response;
+}
+
+function guestOwnerHash(request) {
+  const key = request.headers.get('x-chat-room-owner');
+  return key && roomTokenPattern.test(key) ? hashToken(key) : null;
 }
 
 async function database(table, params, { method = 'GET', body } = {}) {
@@ -44,14 +69,17 @@ async function database(table, params, { method = 'GET', body } = {}) {
   return response.json();
 }
 
-function formatMessage({ id, body, created_at, sender_name, sender_color, chat_people }) {
+function formatMessage({ id, body, created_at, sender_name, sender_color, chat_people, guest_key }, revealGuest) {
   const sender = sender_name ? { name: sender_name, color: sender_color } : chat_people;
-  return { id, body, created_at, sender };
+  return {
+    id, body, created_at, sender,
+    ...(revealGuest && { guestLabel: guest_key ? `게스트 ${guest_key.slice(0, 8).toUpperCase()}` : null }),
+  };
 }
 
 function findRoom(room, ownerHash) {
   return database('chat_rooms', {
-    room: `eq.${room}`, select: 'title', ...(ownerHash && { owner_key_hash: `eq.${ownerHash}` }),
+    room: `eq.${room}`, select: 'title,owner_key_hash', ...(ownerHash && { owner_key_hash: `eq.${ownerHash}` }),
   });
 }
 
@@ -72,14 +100,20 @@ export async function GET(request) {
     }
 
     const room = hashToken(token);
+    const ownerHash = guestOwnerHash(request);
     const [[savedRoom], messages] = await Promise.all([
       findRoom(room),
       database('chat_messages', {
-        room: `eq.${room}`, select: messageFields, order: 'created_at.desc,id.desc', limit: '300',
+        room: `eq.${room}`, select: ownerHash ? `${messageFields},guest_key` : messageFields,
+        order: 'created_at.desc,id.desc', limit: '300',
       }),
     ]);
     if (!savedRoom) return missingRoom();
-    return reply({ title: savedRoom.title, messages: messages.reverse().map(formatMessage) });
+    const revealGuest = Boolean(ownerHash && ownerHash === savedRoom.owner_key_hash);
+    return withGuest(reply({
+      title: savedRoom.title,
+      messages: messages.reverse().map((message) => formatMessage(message, revealGuest)),
+    }), request, browserGuest(request));
   } catch (error) {
     return reply({ error: error.name === 'Error' ? error.message : '채팅방에 연결할 수 없어요.' }, 503);
   }
@@ -107,7 +141,7 @@ export async function POST(request) {
       });
       if (created) return reply(created, 201);
       const [existing] = await findRoom(room, ownerHash);
-      return existing ? reply(existing) : reply({ error: '이미 사용 중인 채팅방 주소예요.' }, 409);
+      return existing ? reply({ title: existing.title }) : reply({ error: '이미 사용 중인 채팅방 주소예요.' }, 409);
     }
 
     const body = typeof input?.body === 'string' ? input.body.trim() : '';
@@ -119,15 +153,22 @@ export async function POST(request) {
 
     const [savedRoom] = await findRoom(room);
     if (!savedRoom) return missingRoom();
+    const guest = browserGuest(request);
+    const ownerHash = guestOwnerHash(request);
+    const revealGuest = Boolean(ownerHash && ownerHash === savedRoom.owner_key_hash);
+    const select = revealGuest ? `${messageFields},guest_key` : messageFields;
     const id = input.id.toLowerCase();
-    const [created] = await database('chat_messages', { on_conflict: 'room,id', select: messageFields }, {
-      method: 'POST', body: { room, id, body, sender_name: sender.name, sender_color: sender.color },
+    const [created] = await database('chat_messages', { on_conflict: 'room,id', select }, {
+      method: 'POST', body: {
+        room, id, body, sender_name: sender.name, sender_color: sender.color,
+        guest_key: hashToken(`${room}:${guest}`),
+      },
     });
-    if (created) return reply(formatMessage(created), 201);
+    if (created) return withGuest(reply(formatMessage(created, revealGuest), 201), request, guest);
 
-    const [saved] = await database('chat_messages', { room: `eq.${room}`, id: `eq.${id}`, select: messageFields });
+    const [saved] = await database('chat_messages', { room: `eq.${room}`, id: `eq.${id}`, select });
     if (!saved) return reply({ error: '메시지를 저장하지 못했어요.' }, 503);
-    return reply(formatMessage(saved));
+    return withGuest(reply(formatMessage(saved, revealGuest)), request, guest);
   } catch (error) {
     return reply({ error: error.name === 'Error' ? error.message : '저장하지 못했어요. 잠시 후 다시 시도해 주세요.' }, 503);
   }

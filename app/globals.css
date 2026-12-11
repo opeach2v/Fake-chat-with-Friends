@@ -190,6 +190,20 @@ svg { flex: none; }
 
 .status { color: var(--muted); font-size: 12px; white-space: nowrap; }
 
+.room-header-actions { display: flex; flex: none; align-items: center; gap: 8px; }
+
+.guest-toggle {
+  padding: 5px 7px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--white);
+  color: var(--ink);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.guest-toggle:hover, .guest-toggle[aria-pressed="true"] { background: #e9eef3; }
+
 .messages {
   flex: 1;
   min-height: 0;
@@ -234,6 +248,7 @@ svg { flex: none; }
 
 .message-content { min-width: 0; }
 .message-name { margin: 0 0 4px 1px; font-size: 12px; }
+.guest-label { margin-inline-start: 6px; color: var(--muted); font-size: 11px; }
 
 .bubble-row {
   display: flex;

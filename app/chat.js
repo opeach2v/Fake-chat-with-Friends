@@ -1,12 +1,24 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Check, ChevronRight, ChevronUp, MessageCircle, Plus, Trash2, X } from "lucide-react";
+import {
+  ArrowLeft,
+  Check,
+  ChevronRight,
+  ChevronUp,
+  MessageCircle,
+  Plus,
+  Trash2,
+  X,
+} from "lucide-react";
 import { maxRoomTitleLength, roomTokenPattern } from "./chat-settings";
 import { people } from "./people";
 
 const dateFormat = new Intl.DateTimeFormat("ko-KR", { dateStyle: "full" });
-const timeFormat = new Intl.DateTimeFormat("ko-KR", { hour: "numeric", minute: "2-digit" });
+const timeFormat = new Intl.DateTimeFormat("ko-KR", {
+  hour: "numeric",
+  minute: "2-digit",
+});
 
 const ownerStorageKey = (token) => `urikkiri-room-owner:${token}`;
 
@@ -19,10 +31,14 @@ function readOwnerKey(token) {
   }
 }
 
-async function requestChat(token, { method = "GET", input, signal } = {}) {
+async function requestChat(token, { method = "GET", input, signal, ownerKey } = {}) {
   const result = await fetch("/api/chat", {
     method,
-    headers: { ...(token && { "x-chat-room": token }), ...(input && { "Content-Type": "application/json" }) },
+    headers: {
+      ...(token && { "x-chat-room": token }),
+      ...(ownerKey && { "x-chat-room-owner": ownerKey }),
+      ...(input && { "Content-Type": "application/json" }),
+    },
     body: input ? JSON.stringify(input) : undefined,
     cache: "no-store",
     signal,
@@ -38,7 +54,10 @@ async function requestChat(token, { method = "GET", input, signal } = {}) {
 
 function Avatar({ person, small = false }) {
   return (
-    <span className={`avatar color-${person.color}${small ? " small" : ""}`} aria-hidden="true">
+    <span
+      className={`avatar color-${person.color}${small ? " small" : ""}`}
+      aria-hidden="true"
+    >
       {Array.from(person.name)[0]}
     </span>
   );
@@ -73,9 +92,13 @@ function RoomList({ online, onAdd, roomOwners }) {
         const snapshot = await requestChat(null, { signal: controller.signal });
         if (controller.signal.aborted) return;
         if (version === listVersion.current) {
-          setRooms(snapshot.rooms.map((room) => ({
-            ...room, ownerKey: roomOwners.current.get(room.token) ?? readOwnerKey(room.token),
-          })));
+          setRooms(
+            snapshot.rooms.map((room) => ({
+              ...room,
+              ownerKey:
+                roomOwners.current.get(room.token) ?? readOwnerKey(room.token),
+            })),
+          );
         }
         setListError("");
       } catch (error) {
@@ -99,11 +122,18 @@ function RoomList({ online, onAdd, roomOwners }) {
     setDeleting(true);
     setDeleteError("");
     try {
-      await requestChat(target.token, { method: "DELETE", input: { ownerKey: target.ownerKey } });
+      await requestChat(target.token, {
+        method: "DELETE",
+        input: { ownerKey: target.ownerKey },
+      });
       listVersion.current += 1;
       roomOwners.current.delete(target.token);
-      try { localStorage.removeItem(ownerStorageKey(target.token)); } catch {}
-      setRooms((current) => current.filter((room) => room.token !== target.token));
+      try {
+        localStorage.removeItem(ownerStorageKey(target.token));
+      } catch {}
+      setRooms((current) =>
+        current.filter((room) => room.token !== target.token),
+      );
       deleteDialog.current?.close();
     } catch (error) {
       setDeleteError(error.message || "채팅방을 삭제하지 못했어요.");
@@ -122,10 +152,17 @@ function RoomList({ online, onAdd, roomOwners }) {
       </header>
       <div className="lobby-content">
         {!online ? (
-          <EmptyState title="Supabase 연결이 필요해요" detail="배포 환경에 Supabase URL과 시크릿 키를 설정해 주세요." />
+          <EmptyState
+            title="Supabase 연결이 필요해요"
+            detail="배포 환경에 Supabase URL과 시크릿 키를 설정해 주세요."
+          />
         ) : (
           <>
-            {listError && <p className="lobby-error" role="status">{listError}</p>}
+            {listError && (
+              <p className="lobby-error" role="status">
+                {listError}
+              </p>
+            )}
             {rooms?.length > 0 ? (
               <ul className="room-list">
                 {rooms.map((room) => (
@@ -133,38 +170,79 @@ function RoomList({ online, onAdd, roomOwners }) {
                     <a className="room-link" href={`#${room.token}`}>
                       <MessageCircle size={19} aria-hidden="true" />
                       <span className="room-link-title">{room.title}</span>
-                      <ChevronRight className="room-link-arrow" size={17} aria-hidden="true" />
+                      <ChevronRight
+                        className="room-link-arrow"
+                        size={17}
+                        aria-hidden="true"
+                      />
                     </a>
                     {room.ownerKey && (
-                      <button className="room-delete-button" aria-label={`${room.title} 삭제`} onClick={() => {
-                        setTarget(room);
-                        setDeleteError("");
-                        deleteDialog.current.showModal();
-                      }}>
+                      <button
+                        className="room-delete-button"
+                        aria-label={`${room.title} 삭제`}
+                        onClick={() => {
+                          setTarget(room);
+                          setDeleteError("");
+                          deleteDialog.current.showModal();
+                        }}
+                      >
                         <Trash2 size={17} aria-hidden="true" />
                       </button>
                     )}
                   </li>
                 ))}
               </ul>
-            ) : !listError && (
-              <EmptyState title={rooms ? "아직 채팅방이 없어요" : "채팅방 목록을 불러오는 중이에요"}
-                detail={rooms ? "채팅방을 만들어 대화를 시작해 보세요." : undefined} />
+            ) : (
+              !listError && (
+                <EmptyState
+                  title={
+                    rooms
+                      ? "아직 채팅방이 없어요"
+                      : "채팅방 목록을 불러오는 중이에요"
+                  }
+                  detail={
+                    rooms ? "채팅방을 만들어 대화를 시작해 보세요." : undefined
+                  }
+                />
+              )
             )}
           </>
         )}
       </div>
-      <dialog ref={deleteDialog} aria-labelledby="delete-room-heading" aria-describedby="delete-room-detail"
-        onClose={(event) => { if (!event.currentTarget.open) setTarget(null); }}
-        onCancel={(event) => { if (deleting) event.preventDefault(); }}>
+      <dialog
+        ref={deleteDialog}
+        aria-labelledby="delete-room-heading"
+        aria-describedby="delete-room-detail"
+        onClose={(event) => {
+          if (!event.currentTarget.open) setTarget(null);
+        }}
+        onCancel={(event) => {
+          if (deleting) event.preventDefault();
+        }}
+      >
         <form className="dialog-content" onSubmit={deleteRoom}>
           <h2 id="delete-room-heading">채팅방 삭제</h2>
-          <p id="delete-room-detail">‘{target?.title}’ 방과 대화 내용이 삭제됩니다.</p>
-          {deleteError && <p className="form-error" role="alert">{deleteError}</p>}
+          <p id="delete-room-detail">
+            ‘{target?.title}’ 방과 대화 내용이 삭제됩니다.
+          </p>
+          {deleteError && (
+            <p className="form-error" role="alert">
+              {deleteError}
+            </p>
+          )}
           <div className="dialog-actions">
-            <button className="cancel-button" type="button" autoFocus disabled={deleting}
-              onClick={() => deleteDialog.current.close()}>취소</button>
-            <button className="delete-button" disabled={deleting || !target}>{deleting ? "삭제 중…" : "삭제"}</button>
+            <button
+              className="cancel-button"
+              type="button"
+              autoFocus
+              disabled={deleting}
+              onClick={() => deleteDialog.current.close()}
+            >
+              취소
+            </button>
+            <button className="delete-button" disabled={deleting || !target}>
+              {deleting ? "삭제 중…" : "삭제"}
+            </button>
           </div>
         </form>
       </dialog>
@@ -172,15 +250,22 @@ function RoomList({ online, onAdd, roomOwners }) {
   );
 }
 
-function Room({ token }) {
+function Room({ token, roomOwners }) {
   const [title, setTitle] = useState("");
   const [messages, setMessages] = useState([]);
   const [connection, setConnection] = useState("연결 중");
   const [connectionError, setConnectionError] = useState("");
+  const [ownerKey, setOwnerKey] = useState(null);
+  const [showGuests, setShowGuests] = useState(false);
   const messageList = useRef(null);
   const stickyScroll = useRef(true);
   const writeVersion = useRef(0);
   const lastMessage = messages.at(-1)?.id;
+  const revealOwnerKey = showGuests ? ownerKey : null;
+
+  useEffect(() => {
+    setOwnerKey(roomOwners.current.get(token) ?? readOwnerKey(token));
+  }, [token, roomOwners]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -190,7 +275,10 @@ function Room({ token }) {
       const version = writeVersion.current;
       let retry = true;
       try {
-        const snapshot = await requestChat(token, { signal: controller.signal });
+        const snapshot = await requestChat(token, {
+          signal: controller.signal,
+          ownerKey: revealOwnerKey,
+        });
         if (controller.signal.aborted) return;
         if (version === writeVersion.current) setMessages(snapshot.messages);
         setTitle(snapshot.title);
@@ -203,7 +291,8 @@ function Room({ token }) {
         setConnection(retry ? "재연결 중" : "입장 불가");
         setConnectionError(error.message || "채팅방에 연결할 수 없어요.");
       } finally {
-        if (retry && !controller.signal.aborted) timer = window.setTimeout(sync, 2000);
+        if (retry && !controller.signal.aborted)
+          timer = window.setTimeout(sync, 2000);
       }
     }
 
@@ -212,20 +301,23 @@ function Room({ token }) {
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [token]);
+  }, [token, revealOwnerKey]);
 
   useEffect(() => {
-    if (stickyScroll.current) messageList.current.scrollTop = messageList.current.scrollHeight;
+    if (stickyScroll.current)
+      messageList.current.scrollTop = messageList.current.scrollHeight;
   }, [lastMessage]);
 
   async function saveMessage(input) {
-    const saved = await requestChat(token, { method: "POST", input });
+    const saved = await requestChat(token, { method: "POST", input, ownerKey: revealOwnerKey });
     stickyScroll.current = true;
     writeVersion.current += 1;
     setMessages((current) => {
       if (current.some((message) => message.id === saved.id)) return current;
-      return [...current, saved].sort((a, b) =>
-        a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
+      return [...current, saved].sort(
+        (a, b) =>
+          a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id),
+      );
     });
   }
 
@@ -233,33 +325,65 @@ function Room({ token }) {
     <section className="chat-panel" aria-labelledby="room-title">
       <header className="room-header">
         <h1 id="room-title">{title || "채팅방"}</h1>
-        <span className="status" role="status">{connection}</span>
+        <div className="room-header-actions">
+          {ownerKey && (
+            <button type="button" className="guest-toggle" aria-pressed={showGuests}
+              onClick={() => setShowGuests(!showGuests)}>보낸 사람 구분</button>
+          )}
+          <span className="status" role="status">{connection}</span>
+        </div>
       </header>
-      <div className="messages" ref={messageList} role="log" aria-label="채팅 메시지" tabIndex={0}
+      <div
+        className="messages"
+        ref={messageList}
+        role="log"
+        aria-label="채팅 메시지"
+        tabIndex={0}
         onScroll={(event) => {
           const list = event.currentTarget;
-          stickyScroll.current = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
-        }}>
+          stickyScroll.current =
+            list.scrollHeight - list.scrollTop - list.clientHeight < 80;
+        }}
+      >
         {messages.length === 0 && (
-          <EmptyState title={connectionError || (connection === "공유 중"
-            ? "아직 메시지가 없어요" : "채팅방에 연결하는 중이에요")} />
+          <EmptyState
+            title={
+              connectionError ||
+              (connection === "공유 중"
+                ? "아직 메시지가 없어요"
+                : "채팅방에 연결하는 중이에요")
+            }
+          />
         )}
         {messages.map((message, index) => {
-          const { sender, body, created_at } = message;
+          const { sender, body, created_at, guestLabel } = message;
           if (!sender) return null;
           const day = dateFormat.format(new Date(created_at));
           const previous = messages[index - 1];
-          const showDay = !previous || day !== dateFormat.format(new Date(previous.created_at));
+          const showDay =
+            !previous ||
+            day !== dateFormat.format(new Date(previous.created_at));
           return (
             <div key={message.id}>
-              {showDay && <div className="day"><span>{day}</span></div>}
+              {showDay && (
+                <div className="day">
+                  <span>{day}</span>
+                </div>
+              )}
               <article className="message">
                 <Avatar person={sender} />
                 <div className="message-content">
-                  <div className="message-name">{sender.name}</div>
+                  <div className="message-name">
+                    {sender.name}
+                    {showGuests && guestLabel !== undefined && (
+                      <span className="guest-label">{guestLabel ?? "기록 없음"}</span>
+                    )}
+                  </div>
                   <div className="bubble-row">
                     <p className="bubble">{body}</p>
-                    <time dateTime={created_at}>{timeFormat.format(new Date(created_at))}</time>
+                    <time dateTime={created_at}>
+                      {timeFormat.format(new Date(created_at))}
+                    </time>
                   </div>
                 </div>
               </article>
@@ -298,14 +422,17 @@ function Composer({ connected, onSend }) {
 
     const previous = retry.current;
     const sender = selected.name;
-    const id = previous?.body === body && previous.sender === sender ? previous.id : crypto.randomUUID();
+    const id =
+      previous?.body === body && previous.sender === sender
+        ? previous.id
+        : crypto.randomUUID();
     retry.current = { body, sender, id };
     setSending(true);
     setSendError("");
     try {
       await onSend({ type: "message", body, sender, id });
       retry.current = null;
-      setDraft((current) => current === draft ? "" : current);
+      setDraft((current) => (current === draft ? "" : current));
       textarea.current?.focus();
     } catch (error) {
       setSendError(error.message || "메시지를 보내지 못했어요.");
@@ -316,47 +443,82 @@ function Composer({ connected, onSend }) {
 
   return (
     <form className="composer" onSubmit={send}>
-      {sendError && <p className="form-error" role="alert">{sendError}</p>}
+      {sendError && (
+        <p className="form-error" role="alert">
+          {sendError}
+        </p>
+      )}
       <div className="composer-row">
-        <div className="picker" ref={picker} onKeyDown={(event) => {
-          if (event.key === "Escape" && pickerOpen) {
-            setPickerOpen(false);
-            picker.current.querySelector(".picker-trigger").focus();
-          }
-        }}>
-          <button type="button" className="picker-trigger" aria-expanded={pickerOpen}
+        <div
+          className="picker"
+          ref={picker}
+          onKeyDown={(event) => {
+            if (event.key === "Escape" && pickerOpen) {
+              setPickerOpen(false);
+              picker.current.querySelector(".picker-trigger").focus();
+            }
+          }}
+        >
+          <button
+            type="button"
+            className="picker-trigger"
+            aria-expanded={pickerOpen}
             aria-controls={pickerOpen ? "sender-options" : undefined}
             aria-label={`보내는 사람 선택${selected ? `, 현재 ${selected.name}` : ""}`}
-            onClick={() => setPickerOpen(!pickerOpen)} disabled={!selected}>
+            onClick={() => setPickerOpen(!pickerOpen)}
+            disabled={!selected}
+          >
             {selected && <Avatar person={selected} small />}
-            <span>{selected?.name ?? "사람 선택"}</span><ChevronUp size={15} />
+            <span>{selected?.name ?? "사람 선택"}</span>
+            <ChevronUp size={15} />
           </button>
           {pickerOpen && (
             <div className="picker-menu" id="sender-options">
               <p>보내는 사람</p>
               {people.map((person) => (
-                <button type="button" key={person.name} aria-pressed={selected === person} onClick={() => {
-                  setSelected(person);
-                  setPickerOpen(false);
-                  textarea.current.focus();
-                }}>
-                  <Avatar person={person} small /><span>{person.name}</span>
+                <button
+                  type="button"
+                  key={person.name}
+                  aria-pressed={selected === person}
+                  onClick={() => {
+                    setSelected(person);
+                    setPickerOpen(false);
+                    textarea.current.focus();
+                  }}
+                >
+                  <Avatar person={person} small />
+                  <span>{person.name}</span>
                   {selected === person && <Check size={15} />}
                 </button>
               ))}
             </div>
           )}
         </div>
-        <textarea ref={textarea} rows={1} maxLength={2000} value={draft}
-          onChange={(event) => setDraft(event.target.value)} aria-label="메시지" placeholder="메시지를 입력하세요"
+        <textarea
+          ref={textarea}
+          rows={1}
+          maxLength={2000}
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          aria-label="메시지"
+          placeholder="메시지를 입력하세요"
           onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && event.keyCode !== 229) {
+            if (
+              event.key === "Enter" &&
+              !event.shiftKey &&
+              !event.nativeEvent.isComposing &&
+              event.keyCode !== 229
+            ) {
               event.preventDefault();
               event.currentTarget.form.requestSubmit();
             }
-          }} />
-        <button className="send-button" aria-label="메시지 보내기"
-          disabled={!connected || !selected || !draft.trim() || sending}>
+          }}
+        />
+        <button
+          className="send-button"
+          aria-label="메시지 보내기"
+          disabled={!connected || !selected || !draft.trim() || sending}
+        >
           전송
         </button>
       </div>
@@ -389,17 +551,25 @@ export default function Chat({ online }) {
     if (!online || !cleanTitle || adding) return;
 
     const previous = pendingRoom.current;
-    const attempt = previous?.title === cleanTitle ? previous : {
-      token: crypto.randomUUID(), title: cleanTitle, ownerKey: crypto.randomUUID(),
-    };
+    const attempt =
+      previous?.title === cleanTitle
+        ? previous
+        : {
+            token: crypto.randomUUID(),
+            title: cleanTitle,
+            ownerKey: crypto.randomUUID(),
+          };
     pendingRoom.current = attempt;
     roomOwners.current.set(attempt.token, attempt.ownerKey);
-    try { localStorage.setItem(ownerStorageKey(attempt.token), attempt.ownerKey); } catch {}
+    try {
+      localStorage.setItem(ownerStorageKey(attempt.token), attempt.ownerKey);
+    } catch {}
     setAdding(true);
     setAddError("");
     try {
       await requestChat(attempt.token, {
-        method: "POST", input: { type: "room", title: cleanTitle, ownerKey: attempt.ownerKey },
+        method: "POST",
+        input: { type: "room", title: cleanTitle, ownerKey: attempt.ownerKey },
       });
       pendingRoom.current = null;
       addDialog.current.close();
@@ -415,41 +585,72 @@ export default function Chat({ online }) {
   return (
     <div className="shell">
       <header className="site-header">
-        <div className="brand">우리끼리</div>
-        {online && token && <a className="back-link" href="#"><ArrowLeft size={16} /> 채팅방 목록</a>}
+        <div className="brand">누가 누구게</div>
+        {online && token && (
+          <a className="back-link" href="#">
+            <ArrowLeft size={16} /> 채팅방 목록
+          </a>
+        )}
       </header>
 
       <main className="workspace">
         {online && token ? (
-          <Room key={token} token={token} />
+          <Room key={token} token={token} roomOwners={roomOwners} />
         ) : (
-          <RoomList online={online} roomOwners={roomOwners} onAdd={() => {
-            setTitle("");
-            setAddError("");
-            addDialog.current.showModal();
-          }} />
+          <RoomList
+            online={online}
+            roomOwners={roomOwners}
+            onAdd={() => {
+              setTitle("");
+              setAddError("");
+              addDialog.current.showModal();
+            }}
+          />
         )}
       </main>
 
-      <dialog ref={addDialog} aria-labelledby="add-room-heading" onCancel={(event) => {
-        if (adding) event.preventDefault();
-      }}>
+      <dialog
+        ref={addDialog}
+        aria-labelledby="add-room-heading"
+        onCancel={(event) => {
+          if (adding) event.preventDefault();
+        }}
+      >
         <form className="dialog-content" onSubmit={createRoom}>
           <div className="dialog-heading">
             <h2 id="add-room-heading">채팅방 추가</h2>
-            <button className="close-button" aria-label="닫기" type="button" disabled={adding}
-              onClick={() => addDialog.current.close()}><X size={20} /></button>
+            <button
+              className="close-button"
+              aria-label="닫기"
+              type="button"
+              disabled={adding}
+              onClick={() => addDialog.current.close()}
+            >
+              <X size={20} />
+            </button>
           </div>
           <label htmlFor="room-name">채팅방 제목</label>
-          <input id="room-name" autoFocus required maxLength={maxRoomTitleLength} value={title} disabled={adding}
-            onChange={(event) => setTitle(event.target.value)} placeholder="예: 주말 약속" />
-          {addError && <p className="form-error" role="alert">{addError}</p>}
+          <input
+            id="room-name"
+            autoFocus
+            required
+            maxLength={maxRoomTitleLength}
+            value={title}
+            disabled={adding}
+            onChange={(event) => setTitle(event.target.value)}
+            placeholder="예: 주말 약속"
+          />
+          {addError && (
+            <p className="form-error" role="alert">
+              {addError}
+            </p>
+          )}
           <button className="add-button" disabled={adding || !title.trim()}>
-            <Plus size={18} />{adding ? "만드는 중…" : "채팅방 만들기"}
+            <Plus size={18} />
+            {adding ? "만드는 중…" : "채팅방 만들기"}
           </button>
         </form>
       </dialog>
-
     </div>
   );
 }

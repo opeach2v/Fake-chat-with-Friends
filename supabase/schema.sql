@@ -72,4 +72,5 @@ end $$;
 alter table public.chat_messages
   add column if not exists sender_name text check (char_length(btrim(sender_name)) between 1 and 24),
   add column if not exists sender_color smallint check (sender_color between 0 and 5),
+  add column if not exists guest_key text,
   alter column person_id drop not null;
