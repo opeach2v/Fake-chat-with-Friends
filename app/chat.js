@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { startTransition, useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import {
   ArrowLeft,
   Check,
@@ -269,6 +269,9 @@ function Room({ token, roomOwners }) {
   const [title, setTitle] = useState("");
   const [nickname, setNickname] = useState("");
   const [messages, setMessages] = useState([]);
+  const [visibleMessages, addOptimisticMessage] = useOptimistic(messages, (current, pending) =>
+    current.some((message) => message.id === pending.id) ? current : [...current, pending],
+  );
   const [connection, setConnection] = useState("연결 중");
   const [connectionError, setConnectionError] = useState("");
   const [ownerKey, setOwnerKey] = useState(null);
@@ -279,7 +282,7 @@ function Room({ token, roomOwners }) {
   const messageList = useRef(null);
   const stickyScroll = useRef(true);
   const writeVersion = useRef(0);
-  const lastMessage = messages.at(-1)?.id;
+  const lastMessage = visibleMessages.at(-1)?.id;
   const revealOwnerKey = showGuests ? ownerKey : null;
 
   useEffect(() => {
@@ -331,20 +334,29 @@ function Room({ token, roomOwners }) {
       messageList.current.scrollTop = messageList.current.scrollHeight;
   }, [lastMessage]);
 
-  async function saveMessage(input) {
+  async function saveMessageAction(input, sender) {
+    stickyScroll.current = true;
+    addOptimisticMessage({
+      id: input.id,
+      body: input.body,
+      sender,
+      created_at: new Date().toISOString(),
+      guestLabel: nickname || undefined,
+    });
     const saved = await requestChat(token, {
       method: "POST",
       input,
       ownerKey: revealOwnerKey,
     });
-    stickyScroll.current = true;
     writeVersion.current += 1;
-    setMessages((current) => {
-      if (current.some((message) => message.id === saved.id)) return current;
-      return [...current, saved].sort(
-        (a, b) =>
-          a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id),
-      );
+    startTransition(() => {
+      setMessages((current) => {
+        if (current.some((message) => message.id === saved.id)) return current;
+        return [...current, saved].sort(
+          (a, b) =>
+            a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id),
+        );
+      });
     });
   }
 
@@ -417,7 +429,7 @@ function Room({ token, roomOwners }) {
             list.scrollHeight - list.scrollTop - list.clientHeight < 80;
         }}
       >
-        {messages.length === 0 && (
+        {visibleMessages.length === 0 && (
           <EmptyState
             title={
               connectionError ||
@@ -427,11 +439,11 @@ function Room({ token, roomOwners }) {
             }
           />
         )}
-        {messages.map((message, index) => {
+        {visibleMessages.map((message, index) => {
           const { sender, body, created_at, guestLabel } = message;
           if (!sender) return null;
           const day = dateFormat.format(new Date(created_at));
-          const previous = messages[index - 1];
+          const previous = visibleMessages[index - 1];
           const showDay =
             !previous ||
             day !== dateFormat.format(new Date(previous.created_at));
@@ -467,16 +479,16 @@ function Room({ token, roomOwners }) {
         })}
       </div>
       <GuestIdentity nickname={nickname} />
-      <Composer connected={connection === "공유 중"} onSend={saveMessage} />
+      <Composer connected={connection === "공유 중"} sendAction={saveMessageAction} />
     </section>
   );
 }
 
-function Composer({ connected, onSend }) {
+function Composer({ connected, sendAction }) {
   const [selected, setSelected] = useState(people[0]);
   const [draft, setDraft] = useState("");
   const [sendError, setSendError] = useState("");
-  const [sending, setSending] = useState(false);
+  const [sending, startSending] = useTransition();
   const [pickerOpen, setPickerOpen] = useState(false);
   const textarea = useRef(null);
   const picker = useRef(null);
@@ -491,7 +503,7 @@ function Composer({ connected, onSend }) {
     return () => document.removeEventListener("pointerdown", closeOutside);
   }, [pickerOpen]);
 
-  async function send(event) {
+  function send(event) {
     event.preventDefault();
     const body = draft.trim();
     if (!connected || !selected || !body || sending) return;
@@ -503,18 +515,17 @@ function Composer({ connected, onSend }) {
         ? previous.id
         : crypto.randomUUID();
     retry.current = { body, sender, id };
-    setSending(true);
     setSendError("");
-    try {
-      await onSend({ type: "message", body, sender, id });
-      retry.current = null;
-      setDraft((current) => (current === draft ? "" : current));
-      textarea.current?.focus();
-    } catch (error) {
-      setSendError(error.message || "메시지를 보내지 못했어요.");
-    } finally {
-      setSending(false);
-    }
+    startSending(async () => {
+      try {
+        await sendAction({ type: "message", body, sender, id }, selected);
+        retry.current = null;
+        setDraft((current) => (current === draft ? "" : current));
+        textarea.current?.focus();
+      } catch (error) {
+        setSendError(error.message || "메시지를 보내지 못했어요.");
+      }
+    });
   }
 
   return (
