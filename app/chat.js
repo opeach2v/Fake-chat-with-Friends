@@ -155,7 +155,8 @@ function RoomList({ online, onAdd, roomOwners }) {
         )}
       </div>
       <dialog ref={deleteDialog} aria-labelledby="delete-room-heading" aria-describedby="delete-room-detail"
-        onClose={() => setTarget(null)} onCancel={(event) => { if (deleting) event.preventDefault(); }}>
+        onClose={(event) => { if (!event.currentTarget.open) setTarget(null); }}
+        onCancel={(event) => { if (deleting) event.preventDefault(); }}>
         <form className="dialog-content" onSubmit={deleteRoom}>
           <h2 id="delete-room-heading">채팅방 삭제</h2>
           <p id="delete-room-detail">‘{target?.title}’ 방과 대화 내용이 삭제됩니다.</p>
