@@ -1,9 +1,9 @@
-import './globals.css';
+import "./globals.css";
 
 export const metadata = {
-  title: '우리끼리 | 친구들과 만드는 대화',
-  description: '등록한 친구의 이름으로 메시지를 보내고 같은 대화방을 공유하세요.',
-  referrer: 'no-referrer',
+  title: "누가 누구게",
+  description: "채팅방을 만들거나 목록에서 방을 골라 대화하세요.",
+  referrer: "no-referrer",
 };
 
 export default function RootLayout({ children }) {

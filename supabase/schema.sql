@@ -27,3 +27,49 @@ alter table public.chat_people enable row level security;
 alter table public.chat_messages enable row level security;
 revoke all on public.chat_people, public.chat_messages from anon, authenticated;
 grant select, insert on public.chat_people, public.chat_messages to service_role;
+
+-- Existing rooms keep their invite links and message history.
+create table if not exists public.chat_rooms (
+  room text primary key,
+  title text not null check (char_length(btrim(title)) between 1 and 60)
+);
+
+-- Only rooms created for the shared lobby have a public ID.
+alter table public.chat_rooms
+  add column if not exists public_id uuid,
+  add column if not exists owner_key_hash text,
+  add column if not exists created_at timestamptz not null default now();
+
+create unique index if not exists chat_rooms_public_id
+  on public.chat_rooms (public_id) where public_id is not null;
+
+alter table public.chat_rooms enable row level security;
+revoke all on public.chat_rooms from anon, authenticated;
+grant select, insert, delete on public.chat_rooms to service_role;
+
+-- Backfill legacy rooms once and delete their messages with the room.
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.chat_messages'::regclass
+      and conname = 'chat_messages_room_fkey'
+  ) then
+    insert into public.chat_rooms (room, title)
+    select room, '친구들의 대화방' from public.chat_people
+    union
+    select room, '친구들의 대화방' from public.chat_messages
+    on conflict (room) do nothing;
+
+    alter table public.chat_messages
+      add constraint chat_messages_room_fkey
+      foreign key (room) references public.chat_rooms (room) on delete cascade;
+  end if;
+end $$;
+
+-- New messages store the hardcoded sender's name and color at the time of sending.
+-- The existing foreign key still resolves the authors of older messages.
+alter table public.chat_messages
+  add column if not exists sender_name text check (char_length(btrim(sender_name)) between 1 and 24),
+  add column if not exists sender_color smallint check (sender_color between 0 and 5),
+  alter column person_id drop not null;
